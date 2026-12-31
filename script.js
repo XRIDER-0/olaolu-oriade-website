@@ -14,7 +14,7 @@ const mainNav = document.getElementById("navigation");
 
 if (menuToggle && mainNav) {
     menuToggle.addEventListener("click", () => {
-        const isOpen = mainNav.classList.toggle("open");
+        const isOpen = mainNav.classList.toggle("active");
 
         menuToggle.setAttribute("aria-expanded", isOpen);
         menuToggle.setAttribute(
@@ -25,7 +25,7 @@ if (menuToggle && mainNav) {
 
     mainNav.querySelectorAll("a").forEach(link => {
         link.addEventListener("click", () => {
-            mainNav.classList.remove("open");
+            mainNav.classList.remove("active");
             menuToggle.setAttribute("aria-expanded", "false");
         });
     });
