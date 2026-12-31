@@ -67,13 +67,35 @@ if (appointmentDate) {
 ========================================= */
 
 const speechSupported = "speechSynthesis" in window;
+
 const stopSpeechBtn = document.getElementById("stopSpeechBtn");
+const welcomeBtn = document.getElementById("welcomeBtn");
 
 let currentUtterance = null;
+let currentSpeechSource = null;
 
-function updateSpeechControls(speaking) {
+function updateSpeechControls(speaking, source = null) {
     if (stopSpeechBtn) {
         stopSpeechBtn.hidden = !speaking;
+    }
+
+    if (welcomeBtn) {
+        const welcomeIsPlaying =
+            speaking && source === "welcome";
+
+        welcomeBtn.classList.toggle(
+            "is-playing",
+            welcomeIsPlaying
+        );
+
+        welcomeBtn.textContent = welcomeIsPlaying
+            ? "⏹ Stop welcome message"
+            : "▶ Listen to our welcome message";
+
+        welcomeBtn.setAttribute(
+            "aria-pressed",
+            String(welcomeIsPlaying)
+        );
     }
 }
 
@@ -83,10 +105,12 @@ function stopSpeech() {
     window.speechSynthesis.cancel();
 
     currentUtterance = null;
+    currentSpeechSource = null;
+
     updateSpeechControls(false);
 }
 
-function speakText(text, rate = 0.95) {
+function speakText(text, rate = 0.95, source = "page") {
     if (!speechSupported) {
         alert("Sorry, your browser does not support speech playback.");
         return;
@@ -94,6 +118,7 @@ function speakText(text, rate = 0.95) {
 
     if (!text || !text.trim()) return;
 
+    // Stop any previous speech before starting another.
     stopSpeech();
 
     const message = new SpeechSynthesisUtterance(text);
@@ -106,21 +131,36 @@ function speakText(text, rate = 0.95) {
     const voices = window.speechSynthesis.getVoices();
 
     const preferredVoice =
-        voices.find(voice => voice.lang.toLowerCase() === "en-ng") ||
-        voices.find(voice => voice.lang.toLowerCase().startsWith("en-gb")) ||
-        voices.find(voice => voice.lang.toLowerCase().startsWith("en"));
+        voices.find(voice =>
+            voice.lang.toLowerCase() === "en-ng"
+        ) ||
+        voices.find(voice =>
+            voice.lang.toLowerCase().startsWith("en-gb")
+        ) ||
+        voices.find(voice =>
+            voice.lang.toLowerCase().startsWith("en")
+        );
 
     if (preferredVoice) {
         message.voice = preferredVoice;
     }
 
     currentUtterance = message;
+    currentSpeechSource = source;
 
-    message.onstart = () => updateSpeechControls(true);
+    // Show stop controls immediately.
+    updateSpeechControls(true, source);
+
+    message.onstart = () => {
+        if (currentUtterance === message) {
+            updateSpeechControls(true, source);
+        }
+    };
 
     message.onend = () => {
         if (currentUtterance === message) {
             currentUtterance = null;
+            currentSpeechSource = null;
             updateSpeechControls(false);
         }
     };
@@ -128,6 +168,7 @@ function speakText(text, rate = 0.95) {
     message.onerror = () => {
         if (currentUtterance === message) {
             currentUtterance = null;
+            currentSpeechSource = null;
             updateSpeechControls(false);
         }
     };
@@ -158,11 +199,21 @@ please contact us using the information provided on this website.
 Thank you for visiting Olaolu Oriade.
 `;
 
-const welcomeBtn = document.getElementById("welcomeBtn");
-
 if (welcomeBtn) {
     welcomeBtn.addEventListener("click", () => {
-        speakText(welcomeMessage);
+
+        // If the welcome message is already playing,
+        // clicking again stops it.
+        if (
+            currentUtterance &&
+            currentSpeechSource === "welcome"
+        ) {
+            stopSpeech();
+            return;
+        }
+
+        // Otherwise, start the welcome message.
+        speakText(welcomeMessage, 0.95, "welcome");
     });
 }
 
@@ -187,7 +238,7 @@ function readEntirePage() {
         .join(". ");
 
     if (pageContent.trim()) {
-        speakText(pageContent);
+        speakText(pageContent, 0.95, "page");
     } else {
         alert("No page content was found to read.");
     }
@@ -236,6 +287,9 @@ if (bookingForm) {
         const date =
             document.getElementById("appointmentDate").value;
 
+        const time =
+            document.getElementById("appointmentTime").value;
+
         const message =
             document.getElementById("message").value.trim();
 
@@ -245,6 +299,15 @@ if (bookingForm) {
                 month: "long",
                 year: "numeric"
             });
+
+        const formattedTime = time
+            ? new Date(`2000-01-01T${time}`)
+                .toLocaleTimeString("en-NG", {
+                    hour: "numeric",
+                    minute: "2-digit",
+                    hour12: true
+                })
+            : "Not specified";
 
         const whatsappMessage = `
 APPOINTMENT REQUEST
@@ -256,6 +319,8 @@ Phone Number: ${phone}
 
 Preferred Date: ${formattedDate}
 
+Preferred Time: ${formattedTime}
+
 What I would like to discuss:
 ${message || "Not specified"}
 
@@ -266,6 +331,8 @@ Please contact me to discuss availability and confirm my appointment.
 Thank you.
         `.trim();
 
+        // TEMPORARY TEST NUMBER.
+        // Change this to the client's number before handover.
         const whatsappNumber = "2348165703518";
 
         const whatsappURL =
